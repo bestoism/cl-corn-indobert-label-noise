@@ -54,7 +54,7 @@ md("""
 | Nama | Ryan Besto Saragih |
 | NIM | 23051204205 |
 | Pembimbing | Anita Qoiriah, S.Kom., M.Kom. |
-| Repositori | https://github.com/bestoism/corn-cl-indobert-rating-noise |
+| Repositori | https://github.com/bestoism/cl-corn-indobert-label-noise |
 | Folder data | Colab: /content/drive/MyDrive/SKRIPSI_CORN_CL_FINAL; lokal: folder local_data di dalam repositori |
 
 ### Definisi run murni
@@ -134,8 +134,8 @@ import os, sys, subprocess
 try:
     from google.colab import drive          # jalur Colab
     drive.mount('/content/drive')
-    REPO_URL = "https://github.com/bestoism/corn-cl-indobert-rating-noise"
-    REPO_DIR = "/content/corn-cl-indobert-rating-noise"
+    REPO_URL = "https://github.com/bestoism/cl-corn-indobert-label-noise"
+    REPO_DIR = "/content/cl-corn-indobert-label-noise"
     if os.path.exists(REPO_DIR):
         subprocess.run(["git", "-C", REPO_DIR, "pull"], check=True)
     else:

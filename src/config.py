@@ -37,7 +37,7 @@ _REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOCAL_ROOT = os.environ.get("SKRIPSI_LOCAL_ROOT",
                             "/content/local_work" if IN_COLAB else os.path.join(_REPO_DIR, "local_work"))
 
-GITHUB_REPO_URL = "https://github.com/bestoism/corn-cl-indobert-rating-noise"
+GITHUB_REPO_URL = "https://github.com/bestoism/cl-corn-indobert-label-noise"
 
 # ----------------------------------------------------------------------
 # Penguncian korpus (Subbab 3.2 dan Batasan Masalah, butir pengendalian mutu)
