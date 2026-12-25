@@ -120,6 +120,11 @@ PROXY_FINETUNE_EPOCHS = 3
 PROXY_FINETUNE_LR = 2e-5
 PROXY_INNER_CALIB_FRACTION = 0.1
 
+# Penyimpanan model ke Drive. Nilai bawaan False; notebook mengubahnya di sel 1.2.
+# Model akhir M1 sampai M6 disimpan lewat argumen copy_ckpt_to_drive pada pipeline.
+# Model proxy (P1, P2, P3, P4 per fold dalam) disimpan bila flag di bawah bernilai True.
+SALIN_MODEL_PROXY_KE_DRIVE = False
+
 PROXY_REGISTRY = {
     0: {"name": "frozen_cls_lr", "label": "P1", "loss": None,
         "desc": "Embedding beku token [CLS] + Logistic Regression terkalibrasi"},
@@ -192,7 +197,7 @@ class RunPaths:
     """Kumpulan path untuk satu fold luar (K, fold). Semua folder dibuat sekali di awal."""
 
     SUBDIRS = ["data", "proxy", "ablation", "diagnostics", "noise", "cleaned",
-               "training", "predictions", "validation"]
+               "training", "predictions", "validation", "models"]
 
     def __init__(self, K, fold):
         if K not in K_FOLD_VALUES:
@@ -237,6 +242,13 @@ class RunPaths:
 
     def local_ckpt(self, scenario, seed):
         return os.path.join(self.local_ckpt_dir, f"{scenario}__seed{seed}_best.pt")
+
+    # berkas model di Drive (hanya bila penyimpanan model diaktifkan di notebook)
+    def drive_model(self, scenario, seed):
+        return os.path.join(self.models_dir, f"{scenario}__seed{seed}_best.pt")
+
+    def proxy_model(self, name, K, inner_fold, ext=".pt"):
+        return os.path.join(self.models_dir, "proxy", f"{name}__K{K}__fold{inner_fold}{ext}")
 
 
 class KPaths:

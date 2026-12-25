@@ -2,14 +2,14 @@
 
 Repositori ini berisi kode lengkap skripsi S1 Teknik Informatika, Universitas Negeri Surabaya (UNESA).
 
-|                  |                                                                                                 |
-| ---------------- | ----------------------------------------------------------------------------------------------- |
-| Penulis          | Ryan Besto Saragih (NIM 23051204205)                                                            |
-| Program studi    | S1 Teknik Informatika, Jurusan Teknik Informatika, Fakultas Teknik, Universitas Negeri Surabaya |
-| Dosen pembimbing | Anita Qoiriah, S.Kom., M.Kom.                                                                   |
-| Tahun            | 2026                                                                                            |
-| Backbone         | indobenchmark/indobert-base-p1                                                                  |
-| Notebook utama   | notebooks/skripsi_final.ipynb                                                                   |
+| | |
+| --- | --- |
+| Penulis | Ryan Besto Saragih (NIM 23051204205) |
+| Program studi | S1 Teknik Informatika, Jurusan Teknik Informatika, Fakultas Teknik, Universitas Negeri Surabaya |
+| Dosen pembimbing | Anita Qoiriah, S.Kom., M.Kom. |
+| Tahun | 2026 |
+| Backbone | indobenchmark/indobert-base-p1 |
+| Notebook utama | notebooks/skripsi_final.ipynb |
 
 > **English summary.** This repository contains the code for an undergraduate thesis on rating prediction for
 > Indonesian Google Play reviews (Tokopedia, Gojek, SeaBank). Star ratings are treated as noisy ordinal labels.
@@ -38,7 +38,7 @@ Repositori ini berisi kode lengkap skripsi S1 Teknik Informatika, Universitas Ne
 12. [Berkas keluaran utama](#12-berkas-keluaran-utama)
 13. [Batasan penelitian](#13-batasan-penelitian)
 14. [Referensi utama](#14-referensi-utama)
-15. [Cara mengutip](#15-cara-mengutip)
+15. [Lisensi](#15-lisensi)
 
 ---
 
@@ -92,25 +92,25 @@ statistik, tidak diasumsikan sejak awal.
 
 ## 5. Data
 
-| Keterangan        | Nilai                                                                                            |
-| ----------------- | ------------------------------------------------------------------------------------------------ |
-| Sumber            | Google Play Store, pustaka google-play-scraper                                                   |
-| Aplikasi          | Tokopedia (com.tokopedia.tkpd), Gojek (com.gojek.app), SeaBank (id.co.bankbkemobile.digitalbank) |
-| Pengambilan       | Berkuota per rating, urutan ulasan terbaru, filter bahasa Indonesia dengan py3langid             |
-| Hasil scraping    | 16.740 ulasan, dikunci dengan SHA-256                                                            |
-| Setelah praproses | 14.182 baris (13.944 teks unik)                                                                  |
-| Label             | Rating bintang 1 sampai 5 yang diberikan penulis ulasan (distant supervision)                    |
+| Keterangan | Nilai |
+| --- | --- |
+| Sumber | Google Play Store, pustaka google-play-scraper |
+| Aplikasi | Tokopedia (com.tokopedia.tkpd), Gojek (com.gojek.app), SeaBank (id.co.bankbkemobile.digitalbank) |
+| Pengambilan | Berkuota per rating, urutan ulasan terbaru, filter bahasa Indonesia dengan py3langid |
+| Hasil scraping | 16.740 ulasan, dikunci dengan SHA-256 |
+| Setelah praproses | 14.182 baris (13.944 teks unik) |
+| Label | Rating bintang 1 sampai 5 yang diberikan penulis ulasan (distant supervision) |
 
 Distribusi rating pada korpus akhir:
 
-| Rating | Tokopedia | Gojek | SeaBank | Total  | Persen |
-| ------ | --------- | ----- | ------- | ------ | ------ |
-| 1      | 1.209     | 1.221 | 1.288   | 3.718  | 26,2   |
-| 2      | 1.057     | 911   | 892     | 2.860  | 20,2   |
-| 3      | 1.011     | 885   | 769     | 2.665  | 18,8   |
-| 4      | 878       | 844   | 665     | 2.387  | 16,8   |
-| 5      | 922       | 835   | 795     | 2.552  | 18,0   |
-| Total  | 5.077     | 4.696 | 4.409   | 14.182 | 100,0  |
+| Rating | Tokopedia | Gojek | SeaBank | Total | Persen |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1.209 | 1.221 | 1.288 | 3.718 | 26,2 |
+| 2 | 1.057 | 911 | 892 | 2.860 | 20,2 |
+| 3 | 1.011 | 885 | 769 | 2.665 | 18,8 |
+| 4 | 878 | 844 | 665 | 2.387 | 16,8 |
+| 5 | 922 | 835 | 795 | 2.552 | 18,0 |
+| Total | 5.077 | 4.696 | 4.409 | 14.182 | 100,0 |
 
 **Data tidak disertakan di repositori ini.** Korpus mentah, kamus slang, dan berkas anotasi disimpan terpisah.
 Susunan folder yang dibutuhkan ada di [docs/02_berkas_drive.md](docs/02_berkas_drive.md).
@@ -168,12 +168,12 @@ Cabang samping:
 
 - **Ablasi proxy P1 sampai P4** pada fold utama (K = 5, fold 1):
 
-  | Kode | Proxy classifier                                                                 |
-  | ---- | -------------------------------------------------------------------------------- |
-  | P1   | Embedding beku token [CLS] + Logistic Regression terkalibrasi                    |
-  | P2   | Embedding beku mean-pooling + Logistic Regression terkalibrasi                   |
-  | P3   | IndoBERT fine-tuned, Cross-Entropy, temperature scaling                          |
-  | P4   | IndoBERT fine-tuned, CORN, temperature scaling (proxy utama, ditetapkan di muka) |
+  | Kode | Proxy classifier |
+  | --- | --- |
+  | P1 | Embedding beku token [CLS] + Logistic Regression terkalibrasi |
+  | P2 | Embedding beku mean-pooling + Logistic Regression terkalibrasi |
+  | P3 | IndoBERT fine-tuned, Cross-Entropy, temperature scaling |
+  | P4 | IndoBERT fine-tuned, CORN, temperature scaling (proxy utama, ditetapkan di muka) |
 
 - **Validasi manusia**: 100 baris ter-flag di fold utama (ukuran dari rumus Cochran), stratified per jarak
   ordinal, penilaian buta, dua penilai (penilai kedua 30 baris), Cohen's kappa.
@@ -182,27 +182,27 @@ Cabang samping:
 
 ## 7. Enam skenario eksperimen
 
-| Kode | Nama               | Varian data            | Fungsi loss   |
-| ---- | ------------------ | ---------------------- | ------------- |
-| M1   | Baseline_CE        | Raw                    | Cross-Entropy |
-| M2   | CleanedHard_CE     | Hard-pruning           | Cross-Entropy |
-| M3   | CleanedSevere_CE   | Severity-aware pruning | Cross-Entropy |
-| M4   | Baseline_CORN      | Raw                    | CORN          |
-| M5   | CleanedHard_CORN   | Hard-pruning           | CORN          |
-| M6   | CleanedSevere_CORN | Severity-aware pruning | CORN          |
+| Kode | Nama | Varian data | Fungsi loss |
+| --- | --- | --- | --- |
+| M1 | Baseline_CE | Raw | Cross-Entropy |
+| M2 | CleanedHard_CE | Hard-pruning | Cross-Entropy |
+| M3 | CleanedSevere_CE | Severity-aware pruning | Cross-Entropy |
+| M4 | Baseline_CORN | Raw | CORN |
+| M5 | CleanedHard_CORN | Hard-pruning | CORN |
+| M6 | CleanedSevere_CORN | Severity-aware pruning | CORN |
 
 M1 dan M4 adalah baseline. Kedua arsitektur memakai backbone IndoBERT yang sama, berbeda hanya di lapisan
 keluaran: 5 neuron dengan softmax (CE) atau 4 neuron dengan sigmoid bersyarat (CORN).
 
 ## 8. Hipotesis dan pengujian statistik
 
-| Kode | Perbandingan | Pertanyaan                                                                |
-| ---- | ------------ | ------------------------------------------------------------------------- |
-| H1   | M4 vs M1     | Apakah struktur ordinal (CORN) berbeda dari Cross-Entropy tanpa cleaning? |
-| H2   | M6 vs M4     | Apakah severity-aware pruning berbeda dari tanpa cleaning (CORN)?         |
-| H3   | M5 vs M4     | Apakah hard-pruning berbeda dari tanpa cleaning (CORN)?                   |
-| H4   | M6 vs M5     | Strategi cleaning mana yang lebih baik?                                   |
-| H5   | M3 vs M1     | Apakah manfaat severity-aware pruning juga berlaku pada Cross-Entropy?    |
+| Kode | Perbandingan | Pertanyaan |
+| --- | --- | --- |
+| H1 | M4 vs M1 | Apakah struktur ordinal (CORN) berbeda dari Cross-Entropy tanpa cleaning? |
+| H2 | M6 vs M4 | Apakah severity-aware pruning berbeda dari tanpa cleaning (CORN)? |
+| H3 | M5 vs M4 | Apakah hard-pruning berbeda dari tanpa cleaning (CORN)? |
+| H4 | M6 vs M5 | Strategi cleaning mana yang lebih baik? |
+| H5 | M3 vs M1 | Apakah manfaat severity-aware pruning juga berlaku pada Cross-Entropy? |
 
 **Metrik:** MAE, RMSE, Exact Accuracy, Off-by-one Accuracy, dan QWK. **QWK adalah metrik keputusan utama.**
 
@@ -221,21 +221,21 @@ tidak signifikan, tetap dilaporkan apa adanya.
 
 ## 9. Konfigurasi pelatihan
 
-| Komponen                  | Nilai                                                       |
-| ------------------------- | ----------------------------------------------------------- |
-| Backbone                  | indobenchmark/indobert-base-p1 (pooler_output, dropout 0,3) |
-| Panjang token maksimum    | 128                                                         |
-| Ukuran batch              | 16                                                          |
-| Learning rate             | 2 x 10^-5                                                   |
-| Optimizer                 | AdamW, weight decay 0,01, warmup linear 10 persen           |
-| Epoch maksimum            | 10                                                          |
-| Early stopping            | Patience 3 epoch pada MAE validasi                          |
-| Pemilihan checkpoint      | QWK validasi tertinggi (tie-breaker MAE)                    |
-| Presisi                   | Mixed precision (FP16)                                      |
-| Random seed               | 42                                                          |
-| Proxy fine-tuned (P3, P4) | 3 epoch, tanpa scheduler, tanpa early stopping              |
-| Confident Learning        | cleanlab, min_examples_per_class = 20                       |
-| Ambang severity           | Jarak ordinal 2 atau lebih                                  |
+| Komponen | Nilai |
+| --- | --- |
+| Backbone | indobenchmark/indobert-base-p1 (pooler_output, dropout 0,3) |
+| Panjang token maksimum | 128 |
+| Ukuran batch | 16 |
+| Learning rate | 2 x 10^-5 |
+| Optimizer | AdamW, weight decay 0,01, warmup linear 10 persen |
+| Epoch maksimum | 10 |
+| Early stopping | Patience 3 epoch pada MAE validasi |
+| Pemilihan checkpoint | QWK validasi tertinggi (tie-breaker MAE) |
+| Presisi | Mixed precision (FP16) |
+| Random seed | 42 |
+| Proxy fine-tuned (P3, P4) | 3 epoch, tanpa scheduler, tanpa early stopping |
+| Confident Learning | cleanlab, min_examples_per_class = 20 |
+| Ambang severity | Jarak ordinal 2 atau lebih |
 
 Semua nilai di atas tertulis di [src/config.py](src/config.py).
 
@@ -267,7 +267,7 @@ cl-corn-indobert-label-noise/
     significance.py           Wilcoxon, Holm, bootstrap, analisis sensitivitas
     consistency.py            Aturan keputusan per K dan lintas K
     pipeline.py               Orkestrasi per fold dan per K
-    selfcheck.py              Pemeriksaan mandiri tiap bagian notebook
+    selfcheck.py              Pemeriksaan mandiri tiap bagian notebook (termasuk jumlah model di Drive)
     summary.py                Peta keluaran dan manifest hasil
     drive_io.py, env_log.py   Penulisan berkas sekali tulis dan pencatatan lingkungan
   scripts/
@@ -276,6 +276,7 @@ cl-corn-indobert-label-noise/
     check_style.py            Pemeriksaan gaya penulisan
   tests/
     test_pure.py              Uji sintetis tanpa GPU
+    test_model_saving.py      Uji penyimpanan model dan log ulang dengan model mini (butuh torch, tanpa GPU)
   docs/
     02_berkas_drive.md        Daftar dan susunan berkas data
     03_panduan_anotasi.md     Panduan anotasi untuk penilai
@@ -327,19 +328,26 @@ notebook.
 
 ```bash
 python tests/test_pure.py
+python tests/test_model_saving.py      # butuh torch, transformers, coral-pytorch
 python scripts/check_style.py .
 ```
 
 ### Perkiraan waktu (GPU T4)
 
-| Bagian                                 | Perkiraan        |
-| -------------------------------------- | ---------------- |
-| Ablasi proxy fold utama (P1 sampai P4) | sekitar 2 jam    |
-| K = 5 (5 fold)                         | sekitar 8,5 jam  |
-| K = 3 (3 fold)                         | sekitar 4 jam    |
-| K = 10 (10 fold)                       | sekitar 18,5 jam |
+| Bagian | Perkiraan |
+| --- | --- |
+| Ablasi proxy fold utama (P1 sampai P4) | sekitar 2 jam |
+| K = 5 (5 fold) | sekitar 8,5 jam |
+| K = 3 (3 fold) | sekitar 4 jam |
+| K = 10 (10 fold) | sekitar 18,5 jam |
 
 Total sekitar 198 sesi pelatihan IndoBERT (18 fold luar x 11 sesi), di luar ablasi.
+
+### Ruang penyimpanan
+
+Seluruh model disimpan ke Drive: 108 model akhir (M1 sampai M6 di 18 fold luar) dan 95 model proxy, masing-masing
+sekitar 500 MB, total sekitar 105 GB. Bila ruang tidak cukup, ubah `SALIN_CHECKPOINT_KE_DRIVE` dan
+`SALIN_MODEL_PROXY_KE_DRIVE` di sel 1.2 menjadi False; analisis tetap berjalan karena hanya memakai berkas prediksi.
 
 ### Prinsip reproduksibilitas
 
@@ -347,21 +355,24 @@ Total sekitar 198 sesi pelatihan IndoBERT (18 fold luar x 11 sesi), di luar abla
 - Setiap berkas hasil ditulis sekali dan tidak pernah ditimpa.
 - Berkas anotasi manusia hanya dipakai setelah hash dasar sampelnya cocok dengan run saat ini.
 - Seed tetap 42 untuk pembagian data, proxy, pelatihan, sampling, dan bootstrap.
+- Bila runtime putus, unit yang sudah selesai tidak dilatih ulang; log-nya ditampilkan ulang dari Drive.
 
 ## 12. Berkas keluaran utama
 
-| Berkas                                                     | Isi                                                                  |
-| ---------------------------------------------------------- | -------------------------------------------------------------------- |
-| `shared/results/quality/*.csv`                             | Karakteristik data: rating, tanggal, panjang teks, duplikat, konflik |
-| `runs/K5/fold1/ablation/proxy_ablation_table.csv`          | Ablasi proxy P1 sampai P4                                            |
-| `runs/K{K}/fold{f}/noise/variant_summary.csv`              | Jumlah baris per varian data                                         |
-| `runs/K5/fold1/validation/human_validation_*.csv`          | Hasil validasi manusia dan kappa                                     |
-| `runs/K{K}/significance/hasil_gabungan_enam_skenario.csv`  | Metrik enam skenario per K                                           |
-| `runs/K{K}/significance/significance_test.csv`             | Wilcoxon dan Holm untuk H1 sampai H5                                 |
-| `runs/K{K}/significance/qwk_effect.csv`                    | Selisih QWK dan CI bootstrap                                         |
-| `shared/results/ringkasan_kfold/ringkasan_konsistensi.csv` | Putusan akhir tiap hipotesis lintas K                                |
-| `shared/results/uji_emas/*.csv`                            | Evaluasi subset uji emas                                             |
-| `shared/results/results_manifest.csv`                      | SHA-256 seluruh berkas hasil                                         |
+| Berkas | Isi |
+| --- | --- |
+| `shared/results/quality/*.csv` | Karakteristik data: rating, tanggal, panjang teks, duplikat, konflik |
+| `runs/K5/fold1/ablation/proxy_ablation_table.csv` | Ablasi proxy P1 sampai P4 |
+| `runs/K{K}/fold{f}/noise/variant_summary.csv` | Jumlah baris per varian data |
+| `runs/K5/fold1/validation/human_validation_*.csv` | Hasil validasi manusia dan kappa |
+| `runs/K{K}/significance/hasil_gabungan_enam_skenario.csv` | Metrik enam skenario per K |
+| `runs/K{K}/significance/significance_test.csv` | Wilcoxon dan Holm untuk H1 sampai H5 |
+| `runs/K{K}/significance/qwk_effect.csv` | Selisih QWK dan CI bootstrap |
+| `shared/results/ringkasan_kfold/ringkasan_konsistensi.csv` | Putusan akhir tiap hipotesis lintas K |
+| `shared/results/uji_emas/*.csv` | Evaluasi subset uji emas |
+| `shared/results/results_manifest.csv` | SHA-256 seluruh berkas hasil (model tidak di-hash ulang; SHA-256 model ada di berkas json dan npz) |
+| `runs/K{K}/fold{f}/models/*_best.pt` | Model akhir M1 sampai M6 per fold |
+| `runs/K{K}/fold{f}/models/proxy/` | Model proxy tiap fold dalam (P4; P1 sampai P3 di fold utama) |
 
 ## 13. Batasan penelitian
 
@@ -381,65 +392,66 @@ Daftar pustaka lengkap ada di naskah skripsi. Berikut rujukan yang paling langsu
 **Metode inti**
 
 1. C. G. Northcutt, L. Jiang, and I. L. Chuang, "Confident Learning: Estimating Uncertainty in Dataset Labels,"
-   _Journal of Artificial Intelligence Research_, vol. 70, pp. 1373-1411, 2021.
+   *Journal of Artificial Intelligence Research*, vol. 70, pp. 1373-1411, 2021.
    doi: [10.1613/JAIR.1.12125](https://doi.org/10.1613/JAIR.1.12125)
 2. X. Shi, W. Cao, and S. Raschka, "Deep neural networks for rank-consistent ordinal regression based on
-   conditional probabilities," _Pattern Analysis and Applications_, vol. 26, no. 3, pp. 941-955, 2023.
+   conditional probabilities," *Pattern Analysis and Applications*, vol. 26, no. 3, pp. 941-955, 2023.
    doi: [10.1007/S10044-023-01181-9](https://doi.org/10.1007/S10044-023-01181-9)
 3. B. Wilie et al., "IndoNLU: Benchmark and Resources for Evaluating Indonesian Natural Language
-   Understanding," _AACL-IJCNLP 2020_, pp. 843-857, 2020.
+   Understanding," *AACL-IJCNLP 2020*, pp. 843-857, 2020.
    doi: [10.18653/V1/2020.AACL-MAIN.85](https://doi.org/10.18653/V1/2020.AACL-MAIN.85)
-4. C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, "On Calibration of Modern Neural Networks," _ICML_, 2017.
+4. C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, "On Calibration of Modern Neural Networks," *ICML*, 2017.
    [arXiv:1706.04599](https://arxiv.org/abs/1706.04599)
 5. N. Aliyah Salsabila, Y. Ardhito Winatmoko, A. Akbar Septiandri, and A. Jamal, "Colloquial Indonesian
-   Lexicon," _IALP 2018_, pp. 226-229, 2018. doi: [10.1109/IALP.2018.8629151](https://doi.org/10.1109/IALP.2018.8629151)
+   Lexicon," *IALP 2018*, pp. 226-229, 2018. doi: [10.1109/IALP.2018.8629151](https://doi.org/10.1109/IALP.2018.8629151)
 
 **Label noise dan data ordinal**
 
 6. G. Jiang, F. Wang, and W. Wang, "Noise cleaning for nonuniform ordinal labels based on inter-class
-   distance," _Applied Intelligence_, vol. 54, no. 11, pp. 6997-7011, 2024.
+   distance," *Applied Intelligence*, vol. 54, no. 11, pp. 6997-7011, 2024.
    doi: [10.1007/S10489-024-05551-6](https://doi.org/10.1007/S10489-024-05551-6)
 7. Y. Yuan, S. Wan, C. Zhang, and C. Gong, "CASSOR: Class-Aware Sample Selection for Ordinal Regression with
-   Noisy Labels," _LNCS_, vol. 14326, pp. 117-123, 2024.
+   Noisy Labels," *LNCS*, vol. 14326, pp. 117-123, 2024.
    doi: [10.1007/978-981-99-7022-3_11](https://doi.org/10.1007/978-981-99-7022-3_11)
 8. D. Al Akhdaan, T. E. Sutanto, and M. Liebenlito, "Confident Learning on IndoBERT: Enhancing Sentiment
-   Classification Performance," _The Indonesian Journal of Computer Science_, vol. 13, no. 5, 2024.
+   Classification Performance," *The Indonesian Journal of Computer Science*, vol. 13, no. 5, 2024.
    doi: [10.33022/IJCS.V13I5.4401](https://doi.org/10.33022/IJCS.V13I5.4401)
 9. D. Chong, J. Hong, and C. D. Manning, "Detecting Label Errors by Using Pre-Trained Language Models,"
-   _EMNLP 2022_, pp. 9074-9091, 2022. doi: [10.18653/V1/2022.EMNLP-MAIN.618](https://doi.org/10.18653/V1/2022.EMNLP-MAIN.618)
+   *EMNLP 2022*, pp. 9074-9091, 2022. doi: [10.18653/V1/2022.EMNLP-MAIN.618](https://doi.org/10.18653/V1/2022.EMNLP-MAIN.618)
 10. D. Zhu, M. A. Hedderich, F. Zhai, D. I. Adelani, and D. Klakow, "Is BERT Robust to Label Noise? A Study on
-    Learning with Noisy Labels in Text Classification," _Insights 2022_, pp. 62-67, 2022.
+    Learning with Noisy Labels in Text Classification," *Insights 2022*, pp. 62-67, 2022.
     doi: [10.18653/V1/2022.INSIGHTS-1.8](https://doi.org/10.18653/V1/2022.INSIGHTS-1.8)
 11. H. Song, M. Kim, D. Park, Y. Shin, and J. G. Lee, "Learning from Noisy Labels with Deep Neural Networks:
-    A Survey," _IEEE TNNLS_, vol. 34, no. 11, pp. 8135-8153, 2023.
+    A Survey," *IEEE TNNLS*, vol. 34, no. 11, pp. 8135-8153, 2023.
     doi: [10.1109/TNNLS.2022.3152527](https://doi.org/10.1109/TNNLS.2022.3152527)
 
 **Ketidaksesuaian rating dan teks**
 
 12. T. Aljrees et al., "Contradiction in text review and apps rating: prediction using textual features and
-    transfer learning," _PeerJ Computer Science_, vol. 10, p. e1722, 2024.
+    transfer learning," *PeerJ Computer Science*, vol. 10, p. e1722, 2024.
     doi: [10.7717/peerj-cs.1722](https://doi.org/10.7717/peerj-cs.1722)
 13. J. A. Munif, A. I. Pradana, and D. Hartanti, "Analisis Diskrepansi antara Rating dan Sentimen Teks pada
-    Ulasan Aplikasi SeaBank Menggunakan Model Deep Learning IndoBERT," _JATI_, vol. 10, no. 3, pp. 5159-5165, 2026. doi: [10.36040/JATI.V10I3.18815](https://doi.org/10.36040/JATI.V10I3.18815)
+    Ulasan Aplikasi SeaBank Menggunakan Model Deep Learning IndoBERT," *JATI*, vol. 10, no. 3, pp. 5159-5165,
+    2026. doi: [10.36040/JATI.V10I3.18815](https://doi.org/10.36040/JATI.V10I3.18815)
 14. A. Aulia, Z. Fikri, and H. Ridho, "Identification of Inconsistent Reviews and Ratings on Apps Using
-    Sentiment Analysis: Case Study on Indonesian Digital Media Platform," _Metris_, vol. 26, no. 01,
+    Sentiment Analysis: Case Study on Indonesian Digital Media Platform," *Metris*, vol. 26, no. 01,
     pp. 39-50, 2025. doi: [10.25170/METRIS.V26I01.6779](https://doi.org/10.25170/METRIS.V26I01.6779)
 
 **Evaluasi dan statistik**
 
 15. A. Doewes, N. A. Kurdhi, and A. Saxena, "Evaluating Quadratic Weighted Kappa as the Standard Performance
-    Metric for Automated Essay Scoring," _EDM 2023_, pp. 103-113, 2023.
+    Metric for Automated Essay Scoring," *EDM 2023*, pp. 103-113, 2023.
     doi: [10.5281/ZENODO.8115784](https://doi.org/10.5281/ZENODO.8115784)
 16. S. Kapoor and A. Narayanan, "Leakage and the reproducibility crisis in machine-learning-based science,"
-    _Patterns_, vol. 4, no. 9, 2023. doi: [10.1016/j.patter.2023.100804](https://doi.org/10.1016/j.patter.2023.100804)
-17. F. Wilcoxon, "Individual Comparisons by Ranking Methods," _Biometrics Bulletin_, vol. 1, no. 6, p. 80, 1945.
+    *Patterns*, vol. 4, no. 9, 2023. doi: [10.1016/j.patter.2023.100804](https://doi.org/10.1016/j.patter.2023.100804)
+17. F. Wilcoxon, "Individual Comparisons by Ranking Methods," *Biometrics Bulletin*, vol. 1, no. 6, p. 80, 1945.
     doi: [10.2307/3001968](https://doi.org/10.2307/3001968)
-18. S. Holm, "A Simple Sequentially Rejective Multiple Test Procedure," _Scandinavian Journal of Statistics_,
+18. S. Holm, "A Simple Sequentially Rejective Multiple Test Procedure," *Scandinavian Journal of Statistics*,
     vol. 6, no. 2, pp. 65-70, 1979. doi: [10.2307/4615733](https://doi.org/10.2307/4615733)
 19. T. Fornaciari, A. Uma, M. Poesio, and D. Hovy, "Hard and Soft Evaluation of NLP models with BOOtSTrap
-    SAmpling - BooStSa," _ACL 2022 System Demonstrations_, pp. 127-134, 2022.
+    SAmpling - BooStSa," *ACL 2022 System Demonstrations*, pp. 127-134, 2022.
     doi: [10.18653/V1/2022.ACL-DEMO.12](https://doi.org/10.18653/V1/2022.ACL-DEMO.12)
-20. W. G. Cochran, _Sampling Techniques_, 3rd ed. New York: Wiley, 1977.
+20. W. G. Cochran, *Sampling Techniques*, 3rd ed. New York: Wiley, 1977.
 
 **Pustaka perangkat lunak**
 
@@ -450,27 +462,11 @@ Daftar pustaka lengkap ada di naskah skripsi. Berikut rujukan yang paling langsu
 - [google-play-scraper](https://github.com/JoMingyu/google-play-scraper) untuk pengumpulan data
 - [Kamus Alay](https://github.com/nasalsabila/kamus-alay) untuk normalisasi slang
 
-## 15. Cara mengutip
+## 15. Lisensi
 
-Bila kode ini membantu penelitian Anda, silakan kutip skripsi berikut:
-
-```
-R. B. Saragih, "Integrasi Confident Learning dan Conditional Ordinal Regression for Neural Networks (CORN)
-pada IndoBERT untuk Penanganan Label Noise dalam Prediksi Rating Ulasan Berbahasa Indonesia," Skripsi,
-Program Studi S1 Teknik Informatika, Universitas Negeri Surabaya, Surabaya, 2026.
-```
-
-```bibtex
-@thesis{saragih2026clcorn,
-  author = {Saragih, Ryan Besto},
-  title  = {Integrasi Confident Learning dan Conditional Ordinal Regression for Neural Networks (CORN)
-            pada IndoBERT untuk Penanganan Label Noise dalam Prediksi Rating Ulasan Berbahasa Indonesia},
-  school = {Universitas Negeri Surabaya},
-  type   = {Skripsi},
-  year   = {2026},
-  url    = {https://github.com/bestoism/cl-corn-indobert-label-noise}
-}
-```
+Kode di repositori ini dirilis di bawah [MIT License](LICENSE). Lisensi ini hanya berlaku untuk kode.
+Data ulasan, Kamus Alay, dan model IndoBERT tidak termasuk di repositori ini dan mengikuti ketentuan
+masing-masing sumbernya.
 
 ---
 

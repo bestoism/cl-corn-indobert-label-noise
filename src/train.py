@@ -4,12 +4,17 @@ train.py: pelatihan enam skenario M1 sampai M6 pada satu fold luar, satu seed bo
 Unit kerja = satu (skenario, seed). Setiap unit menulis tepat dua berkas unik ke Drive:
   predictions/{skenario}__seed{seed}.csv  (review_id, y_true, y_pred pada data uji)
   training/{skenario}__seed{seed}.json    (metrik uji, jejak epoch, informasi checkpoint)
-Checkpoint (sekitar 500 MB) ditulis ke disk lokal Colab. Uji signifikansi bekerja
-dari berkas prediksi, tanpa memuat ulang checkpoint.
+Checkpoint terbaik (sekitar 500 MB) ditulis ke disk lokal Colab. Bila penyimpanan model
+diaktifkan (copy_ckpt_to_drive=True), checkpoint disalin ke models/{skenario}__seed{seed}_best.pt
+di Drive, SHA-256-nya dicatat di berkas json unit, lalu salinan lokal dihapus.
+Uji signifikansi bekerja dari berkas prediksi, tanpa memuat ulang checkpoint.
+
+Saat sel dijalankan ulang, unit yang sudah selesai tidak dilatih ulang: log epoch, hasil uji,
+dan status modelnya ditampilkan ulang dari berkas json di Drive (print_saved_log).
 """
 
+import json
 import os
-import shutil
 import time
 
 import numpy as np
@@ -40,6 +45,44 @@ def _predict(model, loader, loss_type):
             preds.extend(p)
             labels.extend(batch["labels"].numpy())
     return np.array(preds), np.array(labels)
+
+
+def format_epoch_line(e):
+    """Satu baris log epoch. Dipakai saat pelatihan berjalan dan saat menampilkan ulang dari Drive."""
+    return (f"Epoch {e['epoch']}/{config.EPOCHS} - Loss: {e['train_loss']:.4f} - Val MAE: {e['val_mae']:.4f} | "
+            f"QWK: {e['val_qwk']:.4f} | Off-by-1: {e['val_off_by_one']:.4f} | Acc: {e['val_accuracy']:.4f}")
+
+
+def format_done_line(rec):
+    t = rec["test"]
+    return (f"[SELESAI] Uji (checkpoint epoch {rec['epoch_checkpoint_terbaik']}, QWK val {rec['best_val_qwk']:.4f}): "
+            f"MAE={t['mae']:.4f} | RMSE={t['rmse']:.4f} | Acc={t['accuracy']:.4f} | "
+            f"Off-by-1={t['off_by_one']:.4f} | QWK={t['qwk']:.4f}")
+
+
+def print_saved_log(ctx, scenario_name, seed, copy_ckpt_to_drive=False):
+    """
+    Menampilkan ulang log unit yang sudah selesai dari berkas metrik di Drive: seluruh epoch,
+    early stopping, hasil uji, dan status model di Drive. Tidak melatih ulang dan tidak menulis apa pun.
+    """
+    with open(ctx.scenario_metrics_file(scenario_name, seed), "r", encoding="utf-8") as f:
+        rec = json.load(f)
+    print(f"\n[LANJUT] {scenario_name} | {ctx.tag} | seed bobot {seed} | loss {rec['loss'].upper()} "
+          f"(sudah selesai, log dibaca dari Drive)")
+    for e in rec.get("jejak_epoch", []):
+        print(format_epoch_line(e))
+    if rec.get("early_stopping_aktif"):
+        print(f"   Early stopping di epoch {rec['epochs_dijalankan']} "
+              f"(MAE validasi tidak membaik {config.PATIENCE} kali)")
+    print(format_done_line(rec))
+    model_path = ctx.drive_model(scenario_name, seed)
+    if os.path.isfile(model_path):
+        mb = os.path.getsize(model_path) / 1e6
+        print(f"   [MODEL] ada di Drive: {os.path.relpath(model_path, config.DRIVE_ROOT)} ({mb:.0f} MB)")
+    elif copy_ckpt_to_drive:
+        print(f"   [PERINGATAN] Model unit ini tidak ada di Drive. Unit ini selesai saat penyimpanan model "
+              f"belum aktif; model hanya dapat diperoleh dengan melatih ulang unit ini.")
+    return rec
 
 
 def unit_done(ctx, scenario, seed):
@@ -114,9 +157,8 @@ def run_experiment(ctx, scenario, seed, copy_ckpt_to_drive=False):
         vm = compute_metrics(vl, vp)
         val_mae, val_qwk = vm["mae"], vm["qwk"]
         mean_loss = train_loss / len(train_loader)
-        print(f"Epoch {epoch + 1}/{config.EPOCHS} - Loss: {mean_loss:.4f} - Val MAE: {val_mae:.4f} | "
-              f"QWK: {val_qwk:.4f} | Off-by-1: {vm['off_by_one']:.4f} | Acc: {vm['accuracy']:.4f}")
         epoch_log.append({"epoch": epoch + 1, "train_loss": mean_loss, **{f"val_{k}": v for k, v in vm.items()}})
+        print(format_epoch_line(epoch_log[-1]))
 
         improved = (val_qwk > best_qwk) or (val_qwk == best_qwk and val_mae < best_qwk_tiebreak_mae)
         if improved:
@@ -141,11 +183,11 @@ def run_experiment(ctx, scenario, seed, copy_ckpt_to_drive=False):
     ckpt_info = {"checkpoint_lokal": ckpt_local, "checkpoint_bytes": os.path.getsize(ckpt_local),
                  "disalin_ke_drive": False}
     if copy_ckpt_to_drive:
-        dest = os.path.join(ctx.training_dir, f"{name}__seed{seed}_best.pt")
-        shutil.copyfile(ckpt_local, dest)
-        if os.path.getsize(dest) != os.path.getsize(ckpt_local):
-            raise drive_io.DriveWriteError(f"[BERHENTI] Ukuran checkpoint di Drive tidak sama: {dest}")
-        ckpt_info.update({"disalin_ke_drive": True, "checkpoint_drive": dest})
+        mres = drive_io.copy_model_to_drive(ckpt_local, ctx.drive_model(name, seed))
+        ckpt_info.update({"disalin_ke_drive": True,
+                          "checkpoint_drive": os.path.relpath(mres["path"], config.DRIVE_ROOT),
+                          "checkpoint_sha256": mres["sha256"]})
+        print(f"   [MODEL] disimpan ke Drive: {ckpt_info['checkpoint_drive']} ({mres['bytes'] / 1e6:.0f} MB)")
 
     tp, tl = _predict(model, test_loader, loss_type)
     test_metrics = compute_metrics(tl, tp)
@@ -154,9 +196,8 @@ def run_experiment(ctx, scenario, seed, copy_ckpt_to_drive=False):
     if not np.array_equal(tl + 1, y_true):
         raise RuntimeError("[BERHENTI] Urutan label uji tidak selaras dengan data uji.")
 
-    print(f"[SELESAI] Uji (checkpoint epoch {best_epoch}, QWK val {best_qwk:.4f}): "
-          f"MAE={test_metrics['mae']:.4f} | RMSE={test_metrics['rmse']:.4f} | Acc={test_metrics['accuracy']:.4f} | "
-          f"Off-by-1={test_metrics['off_by_one']:.4f} | QWK={test_metrics['qwk']:.4f}")
+    print(format_done_line({"epoch_checkpoint_terbaik": best_epoch, "best_val_qwk": best_qwk,
+                            "test": test_metrics}))
 
     pred_df = pd.DataFrame({"review_id": df_test["review_id"].values, "y_true": y_true, "y_pred": y_pred})
     drive_io.write_once_csv(pred_df, ctx.scenario_pred_file(name, seed))
@@ -170,6 +211,8 @@ def run_experiment(ctx, scenario, seed, copy_ckpt_to_drive=False):
     }
     drive_io.write_once_json(record, ctx.scenario_metrics_file(name, seed))
 
+    if copy_ckpt_to_drive and os.path.isfile(ckpt_local):
+        os.remove(ckpt_local)   # salinan di Drive sudah terverifikasi; hemat disk lokal Colab
     del model, optimizer, best_state
     torch.cuda.empty_cache()
     return record
@@ -183,7 +226,8 @@ def run_all(ctx, seeds, copy_ckpt_to_drive=False):
         for seed in seeds:
             if unit_done(ctx, scenario["name"], seed):
                 done += 1
-                print(f"[lewati] {scenario['name']} | seed {seed} (terverifikasi)")
+                print_saved_log(ctx, scenario["name"], seed, copy_ckpt_to_drive)
+                print(f"   Progres sesi pelatihan: {done}/{total}")
                 continue
             run_experiment(ctx, scenario, seed, copy_ckpt_to_drive=copy_ckpt_to_drive)
             done += 1
@@ -224,7 +268,7 @@ def run_scenario(ctx, scenario_name, seeds, copy_ckpt_to_drive=False):
     scenario = config.scenario_by_name(scenario_name)
     for seed in seeds:
         if unit_done(ctx, scenario_name, seed):
-            print(f"[lewati] {scenario_name} | seed {seed} (terverifikasi)")
+            print_saved_log(ctx, scenario_name, seed, copy_ckpt_to_drive)
             continue
         run_experiment(ctx, scenario, seed, copy_ckpt_to_drive=copy_ckpt_to_drive)
     return completed_units(ctx, seeds)

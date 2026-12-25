@@ -10,10 +10,14 @@ Setiap fold P3 dan P4 menulis satu berkas npz unik (proxy_dir) sehingga eksekusi
 dilanjutkan bila runtime putus. Berkas fold hanya dipakai bila hash urutan review_id data
 latih cocok dengan data saat ini.
 
-CATATAN REPRODUSIBILITAS: torch.manual_seed(42) dipanggil satu kali di awal pemanggilan
-get_oof_finetuned. Bila eksekusi dilanjutkan dari fold tengah, RNG dimulai ulang dari seed 42
-pada fold pertama yang dihitung, sehingga hasil tidak identik bit per bit dengan eksekusi
-tanpa putus. Nondeterminisme GPU (mixed precision) pada dasarnya juga mencegah identitas bit.
+Loss per epoch, temperature, dan NLL tiap fold dalam ikut disimpan di berkas npz fold, sehingga
+log dapat ditampilkan ulang saat sel dijalankan kembali. Bila config.SALIN_MODEL_PROXY_KE_DRIVE
+bernilai True, model tiap fold dalam (P3, P4: .pt; P1, P2: .joblib) disimpan ke
+models/proxy/ di Drive dan SHA-256-nya dicatat di berkas npz fold.
+
+CATATAN REPRODUSIBILITAS: seed 42 ditetapkan ulang di awal SETIAP fold dalam, sehingga fold yang
+dihitung ulang setelah runtime putus memakai keadaan RNG yang sama dengan eksekusi tanpa putus.
+Nondeterminisme GPU (mixed precision) tetap dapat menimbulkan selisih kecil.
 """
 
 import os
@@ -141,13 +145,25 @@ def _oof_frozen_lr(ctx, df_train, pooling):
 
     probs = np.zeros((len(labels0), config.NUM_CLASSES), dtype=np.float64)
     folds = inner_group_folds(texts, labels0, config.PROXY_CV_FOLDS, config.PROXY_CV_SEED)
-    for train_idx, val_idx in folds:
+    name = "frozen_cls_lr" if pooling == "cls" else "frozen_meanpool_lr"
+    for i, (train_idx, val_idx) in enumerate(folds, start=1):
         calib_splits = inner_group_folds(texts_arr[train_idx], labels0[train_idx], 3, config.PROXY_CV_SEED)
         base = LogisticRegression(max_iter=2000, random_state=42)
         calibrated = CalibratedClassifierCV(base, cv=calib_splits, method="sigmoid")
         calibrated.fit(X[train_idx], labels0[train_idx])
         p = calibrated.predict_proba(X[val_idx])
         probs[np.ix_(val_idx, calibrated.classes_)] = p
+        print(f"   [{name}] fold dalam {i}/{len(folds)} selesai (Logistic Regression terkalibrasi).")
+        if config.SALIN_MODEL_PROXY_KE_DRIVE:
+            import joblib
+            os.makedirs(config.LOCAL_ROOT, exist_ok=True)
+            local_tmp = os.path.join(config.LOCAL_ROOT, "proxy_lr_tmp.joblib")
+            joblib.dump(calibrated, local_tmp)
+            dest = ctx.proxy_model(name, config.PROXY_CV_FOLDS, i, ext=".joblib")
+            info = drive_io.copy_model_to_drive(local_tmp, dest)
+            os.remove(local_tmp)
+            print(f"      [MODEL] disimpan ke Drive: {os.path.relpath(dest, config.DRIVE_ROOT)} "
+                  f"({info['bytes'] / 1e6:.1f} MB)")
     return probs.astype(np.float32)
 
 
@@ -165,8 +181,11 @@ def _collect_logits(model, loader, device):
     return np.concatenate(out, axis=0)
 
 
-def _train_one_fold(texts_arr, labels_arr, train_idx, val_idx, loss_type, fold, K):
-    """Satu fold dalam: latih proxy, kalibrasi T pada validasi internal berkelompok, prediksi fold."""
+def _train_one_fold(texts_arr, labels_arr, train_idx, val_idx, loss_type, fold, K, model_dest=None):
+    """
+    Satu fold dalam: latih proxy, kalibrasi T pada validasi internal berkelompok, prediksi fold.
+    Bila model_dest diisi, bobot model fold ini disalin ke Drive (path model_dest).
+    """
     import torch
     import torch.nn as nn
     import torch.nn.functional as F
@@ -193,6 +212,7 @@ def _train_one_fold(texts_arr, labels_arr, train_idx, val_idx, loss_type, fold, 
 
     scaler = torch.amp.GradScaler("cuda")
     model.train()
+    epoch_losses = []
     for epoch in range(config.PROXY_FINETUNE_EPOCHS):
         epoch_loss = 0.0
         for batch in train_loader:
@@ -208,7 +228,8 @@ def _train_one_fold(texts_arr, labels_arr, train_idx, val_idx, loss_type, fold, 
             scaler.step(optimizer)
             scaler.update()
             epoch_loss += loss.item()
-        print(f"      Epoch {epoch + 1}/{config.PROXY_FINETUNE_EPOCHS} - Loss: {epoch_loss / len(train_loader):.4f}")
+        epoch_losses.append(epoch_loss / len(train_loader))
+        print(f"      Epoch {epoch + 1}/{config.PROXY_FINETUNE_EPOCHS} - Loss: {epoch_losses[-1]:.4f}")
 
     calib_logits = _collect_logits(model, calib_loader, device)
     calib_labels = labels_arr[inner_calib_idx]
@@ -225,10 +246,41 @@ def _train_one_fold(texts_arr, labels_arr, train_idx, val_idx, loss_type, fold, 
             q, cp = corn_chain(scaled)
             class_probs, q_chain = cp.numpy(), q.numpy()
 
+    model_info = None
+    if model_dest:
+        local_tmp = os.path.join(config.LOCAL_ROOT, "proxy_ckpt_tmp.pt")
+        os.makedirs(config.LOCAL_ROOT, exist_ok=True)
+        torch.save(model.state_dict(), local_tmp)
+        model_info = drive_io.copy_model_to_drive(local_tmp, model_dest)
+        os.remove(local_tmp)
+        print(f"      [MODEL] disimpan ke Drive: {os.path.relpath(model_dest, config.DRIVE_ROOT)} "
+              f"({model_info['bytes'] / 1e6:.0f} MB)")
+
     del model, optimizer
     torch.cuda.empty_cache()
-    return class_probs.astype(np.float32), (q_chain.astype(np.float32) if q_chain is not None else None), \
-        T, nll_before, nll_after
+    return {"class_probs": class_probs.astype(np.float32),
+            "q_chain": q_chain.astype(np.float32) if q_chain is not None else None,
+            "T": T, "nll_before": nll_before, "nll_after": nll_after,
+            "epoch_losses": epoch_losses, "model_info": model_info}
+
+
+def print_saved_fold_log(ctx, name, K, inner_fold, z):
+    """Menampilkan ulang log satu fold dalam proxy dari berkas npz di Drive (tanpa melatih ulang)."""
+    print(f"   [LANJUT] {name} K dalam={K} fold {inner_fold}/{K} (sudah selesai, log dibaca dari Drive)")
+    if "epoch_losses" in z.files:
+        for i, loss in enumerate(np.atleast_1d(z["epoch_losses"]), start=1):
+            print(f"      Epoch {i}/{config.PROXY_FINETUNE_EPOCHS} - Loss: {float(loss):.4f}")
+    else:
+        print("      (loss per epoch tidak tersimpan pada berkas fold ini)")
+    print(f"      Temperature scaling: T={float(z['T']):.4f} "
+          f"(NLL {float(z['nll_before']):.4f} -> {float(z['nll_after']):.4f})")
+    mpath = ctx.proxy_model(name, K, inner_fold)
+    if os.path.isfile(mpath):
+        print(f"      [MODEL] ada di Drive: {os.path.relpath(mpath, config.DRIVE_ROOT)} "
+              f"({os.path.getsize(mpath) / 1e6:.0f} MB)")
+    elif config.SALIN_MODEL_PROXY_KE_DRIVE:
+        print("      [PERINGATAN] Model fold ini tidak ada di Drive (fold selesai saat penyimpanan model "
+              "proxy belum aktif).")
 
 
 def get_oof_finetuned(ctx, df_train, loss_type, K=None):
@@ -243,13 +295,18 @@ def get_oof_finetuned(ctx, df_train, loss_type, K=None):
     if drive_io.is_verified(oof_path):
         z = np.load(oof_path, allow_pickle=False)
         if str(z["ids_sha"]) == ids_sha:
-            print(f"[OK] OOF {name} K={K} sudah ada, dimuat.")
+            print(f"[LANJUT] OOF {name} K={K} sudah ada, dimuat dari Drive. Log tiap fold dalam:")
+            for i in range(1, K + 1):
+                fp = os.path.join(ctx.proxy_dir, f"{name}__K{K}__fold{i}.npz")
+                if drive_io.is_verified(fp):
+                    print_saved_fold_log(ctx, name, K, i, np.load(fp, allow_pickle=False))
+            temps = np.atleast_1d(z["temperatures"])
+            print(f"   Temperature per fold: {[f'{t:.3f}' for t in temps]} (rata-rata {np.mean(temps):.3f})")
             return {"class_probs": z["class_probs"],
                     "q_chain": z["q_chain"] if "q_chain" in z.files else None,
                     "temperatures": z["temperatures"]}
         raise RuntimeError(f"[BERHENTI] {oof_path} berasal dari data latih berbeda (hash tidak cocok).")
 
-    torch.manual_seed(42)
     texts_arr = np.array(df_train["cleaned_text"].astype(str).tolist(), dtype=object)
     labels_arr = df_train["rating"].values - 1
     n = len(texts_arr)
@@ -260,22 +317,29 @@ def get_oof_finetuned(ctx, df_train, loss_type, K=None):
     folds = inner_group_folds(texts_arr, labels_arr, K, config.PROXY_CV_SEED)
     for fold, (train_idx, val_idx) in enumerate(folds):
         fold_path = os.path.join(ctx.proxy_dir, f"{name}__K{K}__fold{fold + 1}.npz")
+        model_dest = ctx.proxy_model(name, K, fold + 1) if config.SALIN_MODEL_PROXY_KE_DRIVE else None
         if drive_io.is_verified(fold_path):
             z = np.load(fold_path, allow_pickle=False)
             if str(z["ids_sha"]) != ids_sha or not np.array_equal(z["val_idx"], val_idx):
                 raise RuntimeError(f"[BERHENTI] Berkas fold tidak cocok dengan data saat ini: {fold_path}")
-            print(f"   [lewati] {name} K={K} fold {fold + 1}/{K} sudah terverifikasi.")
             cp, qc, T = z["class_probs"], (z["q_chain"] if "q_chain" in z.files else None), float(z["T"])
+            print_saved_fold_log(ctx, name, K, fold + 1, z)
         else:
             print(f"   [{name}] K dalam={K} fold {fold + 1}/{K} (train={len(train_idx)}, val={len(val_idx)}, "
                   f"berkelompok menurut teks)...")
             t0 = time.time()
-            cp, qc, T, nb, na = _train_one_fold(texts_arr, labels_arr, train_idx, val_idx, loss_type, fold, K)
-            arrays = dict(val_idx=val_idx, class_probs=cp, T=np.array(T), nll_before=np.array(nb),
-                          nll_after=np.array(na), ids_sha=np.array(ids_sha),
-                          detik=np.array(time.time() - t0))
+            torch.manual_seed(42)
+            torch.cuda.manual_seed_all(42)
+            res = _train_one_fold(texts_arr, labels_arr, train_idx, val_idx, loss_type, fold, K,
+                                  model_dest=model_dest)
+            cp, qc, T = res["class_probs"], res["q_chain"], res["T"]
+            arrays = dict(val_idx=val_idx, class_probs=cp, T=np.array(T), nll_before=np.array(res["nll_before"]),
+                          nll_after=np.array(res["nll_after"]), ids_sha=np.array(ids_sha),
+                          detik=np.array(time.time() - t0), epoch_losses=np.array(res["epoch_losses"]))
             if qc is not None:
                 arrays["q_chain"] = qc
+            if res["model_info"]:
+                arrays["model_sha256"] = np.array(res["model_info"]["sha256"])
             drive_io.write_once_npz(fold_path, **arrays)
         class_probs[val_idx] = cp
         if q_chain is not None:
@@ -303,6 +367,11 @@ def get_oof(ctx, df_train, proxy_id, K=None):
             z = np.load(oof_path, allow_pickle=False)
             if str(z["ids_sha"]) != ids_sha:
                 raise RuntimeError(f"[BERHENTI] {oof_path} berasal dari data latih berbeda.")
+            print(f"[LANJUT] OOF {name} K={K} sudah ada, dimuat dari Drive.")
+            for i in range(1, K + 1):
+                mpath = ctx.proxy_model(name, K, i, ext=".joblib")
+                if os.path.isfile(mpath):
+                    print(f"      [MODEL] ada di Drive: {os.path.relpath(mpath, config.DRIVE_ROOT)}")
             return {"class_probs": z["class_probs"], "q_chain": None, "temperatures": None}
         probs = _oof_frozen_lr(ctx, df_train, "cls" if proxy_id == 0 else "mean")
         drive_io.write_once_npz(oof_path, class_probs=probs, ids_sha=np.array(ids_sha))

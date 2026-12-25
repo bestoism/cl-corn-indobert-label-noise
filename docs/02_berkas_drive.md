@@ -8,7 +8,7 @@ data raw dan lexicon oleh notebook.
 | Berkas | Alasan |
 | --- | --- |
 | data/raw/all_reviews_master.csv (dan berkas per aplikasi bila ada) | Instruksi dosen. Scraping tidak boleh diulang (hasil berbeda, penguncian rusak) |
-| lexicon/slang_base.csv, lexicon/slang_domain.csv (bila ada) | Instruksi dosen. Notebook tidak mengunduh kamus |
+| lexicon/slang_base.csv | Instruksi dosen. Notebook tidak mengunduh kamus. JANGAN menaruh slang_domain.csv: bila ada, kode ikut memakainya dan korpus akhir tidak lagi 14.182 baris |
 | preserved/scraping_summary.csv | Jumlah ulasan diperiksa dan dibuang oleh filter bahasa per (aplikasi, rating) hanya tercatat saat scraping. Wajib dilaporkan di Bab III |
 | preserved/dataset_manifest_original.json | Catatan waktu penguncian korpus asli (locked_at). Hash dan jumlah baris sudah ada di kode, tetapi waktu penguncian tidak dapat direkonstruksi |
 | annotations/validasi_manusia_K5_fold1_penilai{1,2}.csv, annotations/uji_emas_penilai{1,2}.csv, beserta .sidecar.json | Input manusia (dua penilai). Dipakai kembali hanya bila hash dasar sampel cocok dengan run ini (alur A) |
@@ -31,7 +31,7 @@ dokumentasi proses scraping. Notebook tidak memakainya dan audit mengklasifikasi
 | shared/processed/reviews_clean_noemoji.csv, runs/K*/fold*/data, preprocessing_summary_noemoji.csv | Deterministik dari raw dan lexicon |
 | proxy_cache (embedding, OOF) | Dihitung ulang oleh run |
 | cleaned (varian data per proxy) | Dibuat ulang; hanya P4 yang menghasilkan varian |
-| models_ckpt | Checkpoint tidak dipakai lagi oleh analisis (prediksi tersimpan per unit) |
+| models_ckpt (desain lama) | Checkpoint desain lama. Pada desain ini model disimpan di runs/K*/fold*/models/ oleh run itu sendiri |
 | results (ablasi, hasil gabungan per K, significance_test, effect size, putusan konsistensi) | Dibangun ulang dari berkas unik per unit |
 | logs/experiment_progress.json | Diganti berkas unik per unit |
 | human_validation_result, human_validation_per_bin, human_validation_summary, kappa_antarpenilai, shared/results/uji_emas | Diturunkan dari anotasi dan run |
@@ -52,11 +52,25 @@ raw, lexicon, preserved, dan annotations.
 SKRIPSI_CORN_CL_FINAL/
   data/raw/all_reviews_master.csv
   lexicon/slang_base.csv
-  lexicon/slang_domain.csv        (bila ada)
   preserved/scraping_summary.csv
   preserved/dataset_manifest_original.json
-  annotations/                    (berkas anotasi dan sidecar bila memakai alur A)
+  annotations/                    (kosong untuk run baru dengan alur B)
 ```
+
+Setelah run, setiap fold luar memiliki folder models/:
+
+```
+runs/K{K}/fold{f}/models/
+  M1_Baseline_CE__seed42_best.pt  sampai  M6_CleanedSevere_CORN__seed42_best.pt
+  proxy/finetuned_corn__K5__fold{1..5}.pt          (model P4 tiap fold dalam)
+runs/K5/fold1/models/proxy/
+  finetuned_ce__K5__fold{1..5}.pt                  (P3, fold utama saja)
+  frozen_cls_lr__K5__fold{1..5}.joblib             (P1)
+  frozen_meanpool_lr__K5__fold{1..5}.joblib        (P2)
+```
+
+Ruang Drive yang dibutuhkan sekitar 105 GB (108 model akhir dan 95 model proxy, masing-masing sekitar 500 MB).
+SHA-256 tiap model dicatat di training/*.json (model akhir) dan proxy/*.npz (model proxy).
 
 Catatan penting untuk run K-Fold:
 - Folder runs/split_seed*, shared/processed/reviews_clean.csv, dan shared/results/* hasil run lama TIDAK kompatibel dengan desain ini.

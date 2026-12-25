@@ -129,6 +129,39 @@ def write_once_bytes(path, data):
     return {"path": path, "status": "ditulis", "bytes": len(data), "sha256": sha256_bytes(data)}
 
 
+def copy_model_to_drive(local_path, dest_path):
+    """
+    Menyalin berkas model (checkpoint .pt atau .joblib) dari disk lokal ke Drive.
+
+    Berbeda dengan berkas hasil, berkas model boleh diganti: bila unit kerja diulang karena
+    runtime putus SEBELUM berkas metrik unit itu tertulis, model lama di Drive berasal dari
+    pelatihan yang tidak selesai dicatat dan memang harus diganti model yang baru. Penyalinan
+    memakai berkas sementara '.tmp' lalu diganti nama, sehingga berkas akhir tidak pernah
+    setengah jadi. SHA-256 dihitung dari salinan lokal dan dicocokkan ukurannya di Drive.
+    """
+    folder = os.path.dirname(dest_path)
+    os.makedirs(folder, exist_ok=True)
+    sha = sha256_file(local_path)
+    size = os.path.getsize(local_path)
+    tmp = dest_path + ".tmp"
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    shutil.copyfile(local_path, tmp)
+    with open(tmp, "rb") as f:
+        os.fsync(f.fileno())
+    for _ in range(8):
+        if os.path.exists(tmp) and os.path.getsize(tmp) == size:
+            break
+        time.sleep(2.0)
+    else:
+        raise DriveWriteError(f"[BERHENTI] Ukuran model di Drive tidak sama dengan salinan lokal: {tmp}")
+    if os.path.exists(dest_path):
+        os.remove(dest_path)
+    os.rename(tmp, dest_path)
+    _check_no_duplicate_sibling(dest_path)
+    return {"path": dest_path, "bytes": size, "sha256": sha}
+
+
 def write_once_text(path, text):
     return write_once_bytes(path, text.encode("utf-8"))
 

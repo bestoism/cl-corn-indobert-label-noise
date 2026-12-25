@@ -18,3 +18,19 @@
 Yang tidak berubah: hash korpus, praproses, hiperparameter (Tabel 3.6), enam skenario (Tabel 3.5), lima
 hipotesis dan aturan keputusan (Tabel 3.7 sampai 3.9), Confident learning dan pemilihan metode filter, ambang
 severity 2.
+
+## Tambahan: penyimpanan model dan log yang dapat ditampilkan ulang
+
+- Model akhir M1 sampai M6 di setiap fold disimpan ke runs/K{K}/fold{f}/models/ (SALIN_CHECKPOINT_KE_DRIVE = True).
+  SHA-256 model dicatat di berkas json unit, lalu salinan lokal Colab dihapus untuk menghemat disk.
+- Model proxy tiap fold dalam disimpan ke runs/K{K}/fold{f}/models/proxy/ (SALIN_MODEL_PROXY_KE_DRIVE = True):
+  P4 di semua fold, P3 dan P1, P2 di fold utama. SHA-256 dicatat di berkas npz fold.
+- Loss per epoch proxy kini ikut disimpan di berkas npz fold.
+- Saat sel dijalankan ulang, unit yang sudah selesai tidak dilatih ulang; log epoch, hasil uji, dan lokasi model
+  ditampilkan ulang dari Drive dengan penanda [LANJUT]. Sel 12.1 menampilkan seluruh log kapan saja.
+- Seed 42 ditetapkan ulang di awal setiap fold dalam proxy, sehingga fold yang dihitung ulang setelah runtime
+  putus memakai keadaan RNG yang sama dengan eksekusi tanpa putus.
+- Manifest (bagian 13) tidak meng-hash ulang berkas model (sekitar 105 GB); SHA-256 model sudah tercatat di
+  berkas json dan npz yang masuk manifest. Sel manifest menolak berjalan sebelum hasil anotasi (bagian 11) ada.
+- Metode, data, hiperparameter, dan analisis tidak berubah.
+

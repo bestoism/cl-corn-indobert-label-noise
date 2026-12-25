@@ -78,6 +78,10 @@ korpus asli (folder preserved), serta berkas anotasi beserta sidecar hash-nya (f
 5. Subset uji emas 100 baris dengan dua penilai dan quadratic-weighted kappa (Subbab 3.10).
 6. Analisis sensitivitas tanpa baris konflik (Subbab 3.11) dan pelaporan per kelompok panjang teks (Subbab 3.3 butir 9).
 7. Praproses tidak berubah: tidak ada filter jumlah kata minimum, ulasan satu kata seperti "buruk" dipertahankan.
+8. Seluruh model disimpan ke Drive (folder models/ di tiap fold): model akhir M1 sampai M6 dan model proxy
+   tiap fold dalam (P3 dan P4 sebagai .pt, P1 dan P2 sebagai .joblib). SHA-256 tiap model dicatat.
+9. Saat sel dijalankan ulang, unit yang sudah selesai tidak dilatih ulang, tetapi log-nya (loss per epoch,
+   metrik validasi, hasil uji, status model) ditampilkan ulang dari Drive, sehingga output tetap utuh.
 
 Karena butir 1 dan 2 mengubah pembagian data dan probabilitas proxy, seluruh hasil run awal harus
 dibuang dan dijalankan ulang (lihat bagian 1.4).
@@ -102,8 +106,11 @@ dibuang dan dijalankan ulang (lihat bagian 1.4).
 
 - Jalankan sel dari atas ke bawah. Setiap bagian diakhiri pemeriksaan mandiri yang mencetak [OK] atau
   [BERHENTI]. Bila [BERHENTI], baca alasannya dan perbaiki dahulu, jangan dilewati.
-- Bila runtime putus: jalankan ulang sel 1.1 dan 1.2 dengan LANJUTKAN_EKSEKUSI = True, lalu jalankan ulang
-  sel yang terhenti. Unit kerja yang berkasnya sudah terverifikasi akan dilewati.
+- Bila runtime putus: jalankan ulang sel 1.1 dan 1.2 dengan LANJUTKAN_EKSEKUSI = True, lalu 1.4, 1.5, sel
+  bagian 4, sel bagian 5, dan sel yang terhenti. Unit kerja yang sudah selesai tidak dilatih ulang; log-nya
+  ditampilkan ulang dengan penanda [LANJUT].
+- Penyimpanan model memerlukan ruang Drive sekitar 105 GB (sekitar 200 model berukuran sekitar 500 MB).
+  Pastikan ruang Drive cukup sebelum mulai.
 - Berkas tidak pernah ditimpa. Bila sebuah berkas sudah ada dengan isi berbeda, eksekusi berhenti.
 - Anotasi (bagian 7) dikerjakan paralel dengan pelatihan (bagian 8). Bagian 11 dijalankan setelah keempat
   berkas anotasi terisi lengkap. Bila belum lengkap, sel bagian 11 hanya mencetak [MENUNGGU ANOTASI].
@@ -166,17 +173,21 @@ from IPython.display import display
 # ---- Pengaturan yang boleh diubah peneliti ----
 LANJUTKAN_EKSEKUSI = False        # True hanya untuk melanjutkan eksekusi yang sama setelah runtime putus
 ALUR_ANOTASI = "B"                # "A": pakai kembali anotasi setelah verifikasi hash; "B": buat sampel baru
-SALIN_CHECKPOINT_KE_DRIVE = False # checkpoint tidak perlu disalin (prediksi sudah tersimpan per unit)
+SALIN_CHECKPOINT_KE_DRIVE = True  # simpan model akhir M1 sampai M6 ke Drive (108 model, sekitar 54 GB)
+SALIN_MODEL_PROXY_KE_DRIVE = True # simpan model proxy tiap fold dalam ke Drive (P4: 90, P3: 5, sekitar 48 GB)
 
 from src import (config, drive_io, env_log, corpus, quality_report, preprocess, data_split, ablation, clean,
                  proxy, pipeline, human_validation, gold, significance, consistency, summary, selfcheck, train)
 
+config.SALIN_MODEL_PROXY_KE_DRIVE = SALIN_MODEL_PROXY_KE_DRIVE
 RUN_TAG = pipeline.new_run_tag()
 ctx_main = pipeline.main_ctx()          # fold utama: K = 5, fold 1
 SEEDS = config.WEIGHT_SEEDS             # satu seed bobot per fold (42)
 print("RUN_TAG:", RUN_TAG)
 print("Fold utama:", ctx_main.tag, "| seed bobot:", SEEDS)
 print("Folder data:", config.DRIVE_ROOT)
+print("Simpan model akhir ke Drive:", SALIN_CHECKPOINT_KE_DRIVE, "| simpan model proxy ke Drive:",
+      SALIN_MODEL_PROXY_KE_DRIVE)
 """)
 
 md("""
@@ -336,7 +347,7 @@ section(
     "fine-tuned, Cross-Entropy) dengan skema fold dalam yang identik.",
     "Subbab 3.5 (Tabel 3.3 dan aturan keputusan P4), 3.6, 3.8 (jalur pertama), 2.1.8 (kalibrasi).",
     "runs/K5/fold1/data/split_train.csv.",
-    "runs/K5/fold1/{proxy, diagnostics, noise, cleaned, ablation}/.",
+    "runs/K5/fold1/{proxy, diagnostics, noise, cleaned, ablation}/ dan model proxy di runs/K5/fold1/models/proxy/.",
     "P4 dan P3 masing-masing sekitar 50 menit; P1 dan P2 beberapa menit",
     "Tabel ablasi memuat P1 sampai P4. Bila P1 dan P2 tidak jauh berbeda dari P4, hal itu dinyatakan sebagai "
     "bukti yang melemahkan argumen penyelarasan arsitektural. P4 tetap dipakai kecuali didominasi P3 secara "
@@ -359,8 +370,8 @@ ablation_table = pipeline.step_ablation(ctx_main, df_train_main, ev_p4)
 display(ablation_table)
 """)
 code("""
-selfcheck.check_p4(ctx_main)
-selfcheck.check_ablation(ctx_main)
+selfcheck.check_p4(ctx_main, expect_models=SALIN_MODEL_PROXY_KE_DRIVE)
+selfcheck.check_ablation(ctx_main, expect_models=SALIN_MODEL_PROXY_KE_DRIVE)
 """)
 
 # ======================================================================
@@ -438,9 +449,10 @@ section(
     "Subbab 3.6, 3.8 (langkah operasional varian), 3.9 (Tabel 3.5 dan 3.6).",
     "runs/K{K}/fold{f}/data/split_{train,val,test}.csv.",
     "Per fold: cleaned/train_{raw,hard,severe}.csv, noise/, diagnostics/, predictions/{skenario}__seed42.csv, "
-    "training/{skenario}__seed42.json. Checkpoint ditulis ke disk lokal.",
+    "training/{skenario}__seed42.json, models/{skenario}__seed42_best.pt, dan models/proxy/ (model P4 per fold dalam).",
     "sekitar 1,7 jam per fold pada T4: K = 5 sekitar 8,5 jam, K = 3 sekitar 4 jam, K = 10 sekitar 18,5 jam",
-    "Tiap sel menjalankan satu K dan melanjutkan otomatis: unit yang berkasnya sudah terverifikasi dilewati. "
+    "Tiap sel menjalankan satu K dan melanjutkan otomatis: unit yang sudah selesai tidak dilatih ulang dan log-nya "
+    "ditampilkan ulang dengan penanda [LANJUT]. Penanda [MODEL] menunjukkan lokasi model di Drive. "
     "M1 dan M4 adalah baseline (Subbab 3.9).",
     "Sel panjang. Bila runtime putus, jalankan ulang sel 1.1 dan 1.2 (LANJUTKAN_EKSEKUSI = True), lalu sel 5 "
     "(memuat fold) dan sel yang terhenti."
@@ -449,19 +461,22 @@ md("### 8.1 K = 5 (fold utama sudah memiliki P4 dari bagian 6)")
 code("""
 pipeline.run_all_folds(5, df_trains[5], SEEDS, copy_ckpt_to_drive=SALIN_CHECKPOINT_KE_DRIVE)
 for fp in config.KPaths(5).folds:
-    selfcheck.check_p4(fp); selfcheck.check_training(fp)
+    selfcheck.check_p4(fp, expect_models=SALIN_MODEL_PROXY_KE_DRIVE)
+    selfcheck.check_training(fp, expect_models=SALIN_CHECKPOINT_KE_DRIVE)
 """)
 md("### 8.2 K = 3")
 code("""
 pipeline.run_all_folds(3, df_trains[3], SEEDS, copy_ckpt_to_drive=SALIN_CHECKPOINT_KE_DRIVE)
 for fp in config.KPaths(3).folds:
-    selfcheck.check_p4(fp); selfcheck.check_training(fp)
+    selfcheck.check_p4(fp, expect_models=SALIN_MODEL_PROXY_KE_DRIVE)
+    selfcheck.check_training(fp, expect_models=SALIN_CHECKPOINT_KE_DRIVE)
 """)
 md("### 8.3 K = 10")
 code("""
 pipeline.run_all_folds(10, df_trains[10], SEEDS, copy_ckpt_to_drive=SALIN_CHECKPOINT_KE_DRIVE)
 for fp in config.KPaths(10).folds:
-    selfcheck.check_p4(fp); selfcheck.check_training(fp)
+    selfcheck.check_p4(fp, expect_models=SALIN_MODEL_PROXY_KE_DRIVE)
+    selfcheck.check_training(fp, expect_models=SALIN_CHECKPOINT_KE_DRIVE)
 """)
 code("""
 # Unduhan cadangan (boleh dilewati)
@@ -637,6 +652,21 @@ for nama, path in [
     else:
         print("[PERINGATAN] belum ada:", path)
 """)
+md("""
+### 12.1 Tampilkan ulang seluruh log pelatihan dari Drive
+
+Sel ini hanya membaca: menampilkan log P4 per fold dalam dan log epoch M1 sampai M6 di setiap fold luar,
+beserta lokasi model di Drive. Dapat dijalankan kapan saja, termasuk pada runtime CPU. Untuk menampilkan
+sebagian, ubah TAMPIL_K (misalnya [5]) dan TAMPIL_FOLD (misalnya [1]). Tabel df_epoch dapat dipakai untuk
+kurva pelatihan di Bab IV.
+""")
+code("""
+TAMPIL_K = [5, 3, 10]
+TAMPIL_FOLD = None          # None = semua fold
+df_epoch = summary.print_training_logs(ks=TAMPIL_K, folds=TAMPIL_FOLD, show_proxy=True)
+# Simpan tabel epoch ke disk Colab (bukan ke folder data) lalu unduh bila diperlukan:
+# df_epoch.to_csv("/content/jejak_epoch_semua.csv", index=False)
+""")
 
 # ======================================================================
 # 13. MANIFEST
@@ -648,13 +678,25 @@ section(
     "Seluruh berkas di runs, shared, logs, annotations, dan preserved.",
     "shared/results/results_manifest.csv; berkas zip lokal.",
     "kurang dari 2 menit",
-    "Manifest memuat jalur, ukuran, dan SHA-256 tiap berkas. Berkas manifest sendiri tidak ikut di dalamnya.",
-    "Jalankan hanya setelah seluruh bagian, termasuk bagian 11, selesai. Manifest tidak pernah ditimpa."
+    "Manifest memuat jalur, ukuran, dan SHA-256 tiap berkas. Berkas manifest sendiri tidak ikut di dalamnya. "
+    "Berkas model (.pt, .joblib) tidak di-hash ulang karena SHA-256-nya sudah tercatat di berkas json dan npz "
+    "yang ikut masuk manifest.",
+    "Jalankan hanya setelah seluruh bagian, termasuk bagian 11, selesai. Sel ini menolak berjalan bila hasil "
+    "anotasi belum ada. Manifest tidak pernah ditimpa."
 )
 code("""
-manifest_df, manifest_res = summary.build_results_manifest()
-print(manifest_res)
-display(manifest_df.head(30))
+syarat_anotasi = [os.path.join(ctx_main.validation_dir, "human_validation_summary.csv"),
+                  os.path.join(config.GOLD_DIR, "perbandingan_arah_uji_emas.csv")]
+belum = [p for p in syarat_anotasi if not drive_io.is_verified(p)]
+if belum:
+    print("[DILEWATI] Manifest belum dibuat karena hasil anotasi (bagian 11) belum ada:")
+    for p in belum:
+        print("  -", os.path.relpath(p, config.DRIVE_ROOT))
+    print("Jalankan bagian 11 setelah anotasi lengkap, lalu jalankan sel ini.")
+else:
+    manifest_df, manifest_res = summary.build_results_manifest()
+    print(manifest_res)
+    display(manifest_df.head(30))
 """)
 code("""
 bk = drive_io.export_backup_zip(config.DRIVE_ROOT, f"cadangan_final_{RUN_TAG}.zip")

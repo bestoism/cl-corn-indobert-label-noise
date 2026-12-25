@@ -110,8 +110,13 @@ def check_folds(K):
     return _report(f"5. Pembagian K-Fold luar (K={K})", checks)
 
 
-def check_p4(ctx):
+def check_p4(ctx, expect_models=False):
     checks = []
+    if expect_models:
+        n_model = sum(os.path.isfile(ctx.proxy_model("finetuned_corn", config.PROXY_CV_FOLDS, i))
+                      for i in range(1, config.PROXY_CV_FOLDS + 1))
+        checks.append((n_model == config.PROXY_CV_FOLDS,
+                       f"model P4 per fold dalam tersimpan di Drive {n_model}/{config.PROXY_CV_FOLDS}"))
     n_train = len(pd.read_csv(ctx.split_file("train")))
     oof = os.path.join(ctx.proxy_dir, f"oof__finetuned_corn__K{config.PROXY_CV_FOLDS}.npz")
     checks.append((drive_io.is_verified(oof), "OOF P4 K=5 tersimpan"))
@@ -133,8 +138,15 @@ def check_p4(ctx):
     return _report(f"8. P4, deteksi noise, dan varian ({ctx.tag})", checks)
 
 
-def check_ablation(ctx):
+def check_ablation(ctx, expect_models=False):
     checks = []
+    if expect_models:
+        for pid, ext in ((0, ".joblib"), (1, ".joblib"), (2, ".pt")):
+            i = config.PROXY_REGISTRY[pid]
+            n = sum(os.path.isfile(ctx.proxy_model(i["name"], config.PROXY_CV_FOLDS, f, ext=ext))
+                    for f in range(1, config.PROXY_CV_FOLDS + 1))
+            checks.append((n == config.PROXY_CV_FOLDS,
+                           f"model {i['label']} per fold dalam tersimpan di Drive {n}/{config.PROXY_CV_FOLDS}"))
     for pid in (0, 1, 2):
         i = config.PROXY_REGISTRY[pid]
         p = os.path.join(ctx.ablation_dir, f"{i['label']}__{i['name']}__K{config.PROXY_CV_FOLDS}__hasil.json")
@@ -192,15 +204,20 @@ def check_gold_results(ks=None):
     return _report("11. Evaluasi subset uji emas", checks)
 
 
-def check_training(ctx, seeds=None):
+def check_training(ctx, seeds=None, expect_models=False):
     seeds = seeds or config.WEIGHT_SEEDS
     expected = len(config.SCENARIOS) * len(seeds)
     done = 0
+    models = 0
     for s in config.SCENARIOS:
         for sd in seeds:
             done += int(drive_io.is_verified(ctx.scenario_pred_file(s["name"], sd))
                         and drive_io.is_verified(ctx.scenario_metrics_file(s["name"], sd)))
+            models += int(os.path.isfile(ctx.drive_model(s["name"], sd))
+                          and os.path.getsize(ctx.drive_model(s["name"], sd)) > 0)
     checks = [(done == expected, f"sesi pelatihan lengkap {done}/{expected}")]
+    if expect_models:
+        checks.append((models == expected, f"model M1 sampai M6 tersimpan di Drive {models}/{expected}"))
     return _report(f"8. Pelatihan ({ctx.tag})", checks)
 
 

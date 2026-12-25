@@ -55,6 +55,8 @@ OUTPUT_MAP = [
     ("shared/results/uji_emas/kappa_antarpenilai_uji_emas.csv", "3.10", "QWK antarpenilai uji emas", "Bab IV: reliabilitas label emas"),
     ("shared/results/uji_emas/perbandingan_arah_uji_emas.csv", "3.10", "Arah H1 sampai H5: label emas vs seluruh data uji", "Bab IV: pemeriksaan ketahanan"),
     ("logs/environment__*.json", "3.13", "Pencatatan lingkungan", "Bab III: alat dan lingkungan"),
+    ("runs/K*/fold*/models/*_best.pt", "3.9", "Model akhir M1 sampai M6 per fold (SHA-256 di training/*.json)", "Lampiran: bukti model dan demo"),
+    ("runs/K*/fold*/models/proxy/finetuned_corn__K5__fold*.pt", "3.6", "Model proxy P4 per fold dalam", "Lampiran: bukti model proxy"),
 ]
 
 
@@ -72,8 +74,16 @@ def build_output_map():
     return pd.DataFrame(rows)
 
 
+MODEL_EXTENSIONS = (".pt", ".joblib", ".tmp")
+
+
 def build_results_manifest(roots=None):
-    """SHA-256 seluruh berkas hasil di bawah runs, shared, logs, annotations, dan preserved."""
+    """
+    SHA-256 seluruh berkas hasil di bawah runs, shared, logs, annotations, dan preserved.
+    Berkas model (.pt, .joblib) tidak di-hash ulang di sini karena ukurannya ratusan GB bila
+    dibaca dari Drive; SHA-256 tiap model sudah dicatat saat disimpan (berkas json unit untuk
+    M1 sampai M6, berkas npz fold untuk proxy), dan berkas json/npz itu masuk ke manifest ini.
+    """
     roots = roots or [config.RUNS_DIR, config.SHARED_DIR, config.LOGS_DIR, config.ANNOT_DIR, config.PRESERVED_DIR]
     manifest_path = os.path.join(config.SHARED_RESULTS_DIR, "results_manifest.csv")
     rows = []
@@ -81,10 +91,47 @@ def build_results_manifest(roots=None):
         for dirpath, _, filenames in os.walk(root):
             for name in sorted(filenames):
                 full = os.path.join(dirpath, name)
-                if full == manifest_path:
+                if full == manifest_path or name.endswith(MODEL_EXTENSIONS):
                     continue
                 rows.append({"berkas": os.path.relpath(full, config.DRIVE_ROOT),
                              "bytes": os.path.getsize(full), "sha256": drive_io.sha256_file(full)})
     df = pd.DataFrame(rows).sort_values("berkas").reset_index(drop=True)
     res = drive_io.write_once_csv(df, manifest_path)
     return df, res
+
+
+def print_training_logs(ks=None, folds=None, show_proxy=True):
+    """
+    Menampilkan ulang seluruh log pelatihan dari Drive (hanya membaca): log proxy P4 per fold dalam
+    dan log epoch M1 sampai M6 per fold luar, beserta status model di Drive. Mengembalikan tabel
+    seluruh baris epoch (DataFrame) untuk kurva pelatihan di Bab IV.
+    """
+    import numpy as np
+    from src import proxy, train
+    ks = ks or config.K_FOLD_VALUES
+    rows = []
+    for K in ks:
+        for fp in config.KPaths(K).folds:
+            if folds and fp.fold not in folds:
+                continue
+            print(f"\n########## {fp.tag} ##########")
+            if show_proxy:
+                name = config.PROXY_REGISTRY[config.FINAL_PROXY_ID]["name"]
+                for i in range(1, config.PROXY_CV_FOLDS + 1):
+                    p = os.path.join(fp.proxy_dir, f"{name}__K{config.PROXY_CV_FOLDS}__fold{i}.npz")
+                    if drive_io.is_verified(p):
+                        proxy.print_saved_fold_log(fp, name, config.PROXY_CV_FOLDS, i,
+                                                   np.load(p, allow_pickle=False))
+            for sc in config.SCENARIOS:
+                for seed in config.WEIGHT_SEEDS:
+                    if not train.unit_done(fp, sc["name"], seed):
+                        print(f"\n[BELUM] {sc['name']} | {fp.tag} | seed bobot {seed}: belum dilatih.")
+                        continue
+                    rec = train.print_saved_log(fp, sc["name"], seed)
+                    for e in rec.get("jejak_epoch", []):
+                        rows.append({"K": K, "fold": fp.fold, "skenario": sc["name"], "seed": seed, **e})
+    df = pd.DataFrame(rows)
+    if len(df):
+        n_unit = df[["K", "fold", "skenario", "seed"]].drop_duplicates().shape[0]
+        print(f"\nTotal: {n_unit} sesi pelatihan, {len(df)} baris epoch.")
+    return df
